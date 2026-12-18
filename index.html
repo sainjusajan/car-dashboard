@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Used car tracker</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#1f2327);--ink:light-dark(#0b0d0f,#eef1f3);--mute:light-dark(#4d565e,#a3adb6);--line:light-dark(#b9c1c8,#2f353b);--red:#e8251a;--ok:light-dark(#0b6b3a,#4fd18b);--bar:light-dark(#0b0d0f,#eef1f3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;padding-block:8px 16px}
+header h1{font-size:clamp(28px,5vw,44px)}
+header p{margin:0;color:var(--mute);font-size:14px}
+.hero{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+.top{background:var(--ink);color:var(--bg);border-radius:6px;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:520px){.top{grid-template-columns:minmax(0,1fr)}}
+.top img{width:100%;height:100%;min-height:200px;object-fit:cover;display:block}
+.top .tx{padding:18px;display:flex;flex-direction:column;gap:10px}
+.top .lbl{font-size:13px;opacity:.75}
+.top h2{font-size:clamp(26px,4vw,36px)}
+.top .sc{font-size:56px;font-family:"Inter Tight";font-weight:700;line-height:1}
+.top .sc small{font-size:16px;opacity:.7;font-family:Inter}
+.top a.go{background:var(--red);color:#fff;text-decoration:none;padding:12px 16px;border-radius:4px;font-weight:600;text-align:center;margin-top:auto}
+.strips{display:grid;gap:8px;grid-template-rows:repeat(4,1fr)}
+.strip{background:var(--panel);border-radius:6px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-left:6px solid var(--line)}
+.strip.hot{border-left-color:var(--red)}
+.strip b{font-family:"Inter Tight";font-size:32px;line-height:1}
+.strip span{color:var(--mute);font-size:14px;text-align:end}
+nav{display:flex;gap:8px;overflow-x:auto;padding:16px 0 12px;position:sticky;top:0;background:var(--bg);z-index:2}
+nav button,.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;flex:none}
+nav button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.list{display:grid;gap:10px}
+.card{background:var(--panel);border-radius:6px;display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:14px;padding:12px;align-items:start}
+.card.ex{opacity:.55}.card.rej{opacity:.4}
+@media(max-width:600px){.card{grid-template-columns:96px minmax(0,1fr)}.card .side{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center}}
+.card img,.card .noimg{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:4px;background:var(--line);display:block}
+.card h3{font-size:19px}
+.card .spec{color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.facts{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin-top:6px}
+.facts b{font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:13px;padding:2px 8px;border-radius:10px;border:1px solid var(--line)}
+.chip.f{border-color:var(--red);color:var(--red)}
+.chip.g{border-color:var(--ok);color:var(--ok)}
+.side{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.score{font-family:"Inter Tight";font-weight:700;font-size:30px;line-height:1}
+.rank{font-size:13px;color:var(--mute)}
+.acts{display:flex;gap:6px}
+.acts button{min-width:44px;min-height:44px;border-radius:50%;border:1.5px solid var(--line);background:transparent;color:var(--ink);font-size:18px;cursor:pointer}
+.acts button[aria-pressed=true].st{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.acts button[aria-pressed=true].rj{background:var(--red);color:#fff;border-color:var(--red)}
+details{margin-top:8px;font-size:14px}
+summary{cursor:pointer;color:var(--mute);min-height:32px}
+.bars{display:grid;grid-template-columns:7em minmax(0,1fr) 3em;gap:4px 8px;align-items:center;margin:8px 0}
+.bars i{display:block;height:8px;background:var(--bar);border-radius:4px}
+.bars em{font-style:normal;text-align:end}
+.desc{color:var(--mute);white-space:pre-line}
+.new{background:var(--red);color:#fff;font-size:12px;font-weight:600;padding:2px 7px;border-radius:10px;vertical-align:middle;margin-left:6px}
+section.more{margin-top:28px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:760px){section.more{grid-template-columns:minmax(0,1fr)}}
+section.more>div{background:var(--panel);border-radius:6px;padding:16px}
+section.more h2{font-size:24px;margin-bottom:10px}
+.log{list-style:none;margin:0;padding:0;font-size:14px}
+.log li{padding:7px 0;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:space-between}
+.log li span:last-child{color:var(--mute);flex:none}
+.k-price_drop{color:var(--ok)}.k-sold{color:var(--red)}
+.note{font-size:13px;color:var(--mute);margin-top:24px}
+.empty{padding:24px;background:var(--panel);border-radius:6px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>Used car tracker</h1><p id="meta">Loading listings…</p></header>
+<div class="hero"><div id="top" class="top"></div><div class="strips" id="strips"></div></div>
+<nav id="tabs" aria-label="Filter">
+<button data-f="all" aria-pressed="true">Ranked</button>
+<button data-f="short">Shortlist</button>
+<button data-f="new">New</button>
+<button data-f="awd">AWD</button>
+<button data-f="suv">SUV</button>
+<button data-f="nearmiss">Near misses</button>
+<button data-f="ex">Filtered out</button>
+</nav>
+<div id="list" class="list"></div>
+<section class="more">
+<div><h2>What changed</h2><ul class="log" id="events"></ul></div>
+<div><h2>Gone from FINN</h2><ul class="log" id="gone"></ul></div>
+</section>
+<p class="note">Filters: max 150,000 km, reliable brands only, at least 3 months' warranty. Near misses: Toyota-level reliability, up to 175,000 km, 6+ months' warranty. Score out of 100: reliability 30, expected km left 20, price 12, age 12, size 12, warranty 6, extras 8 (AWD, winter tyres, CarPlay, service history), minus 5 per red flag. All-in = FINN price (includes re-registration) + 2,500 kr inspection; travel is not included. Checked automatically every 2 hours; ★ and ✕ marks are saved in this browser only.</p>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const kr=n=>Math.round(n).toLocaleString('nb-NO').replace(/ /g,' ')+' kr';
+const kkm=n=>Math.round(n/1000)+'k km';
+const safe=u=>/^https:\/\//.test(u||'')?u:'#';
+const img=t=>/^data:image\/jpeg;base64,/.test(t||'')?t:'';
+let D=null,F='all',marks={};
+try{marks=JSON.parse(localStorage.getItem('marks')||'{}')}catch(e){}
+const isNew=c=>D.first_run&&c.first_seen>D.first_run&&(Date.parse(D.generated_at)-Date.parse(c.first_seen))<3*864e5;
+const when=t=>{const d=new Date(t);return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})};
+
+function chips(c){
+  const s=c.s,a=[];
+  a.push(`<span class="chip g">${esc(s.warranty?s.warranty+' mo warranty':'warranty in ad')}</span>`);
+  if(s.awd)a.push('<span class="chip g">AWD</span>');
+  if(s.winter)a.push('<span class="chip g">winter tyres</span>');
+  if(s.carplay)a.push('<span class="chip">CarPlay</span>');
+  a.push(`<span class="chip">${esc(c.fuel)}</span>`);
+  if(s.body)a.push(`<span class="chip">${esc(s.body)}</span>`);
+  (s.out||[]).forEach(f=>a.push(`<span class="chip f">Out: ${esc(f)}</span>`));
+  s.flags.filter(f=>!(s.out||[]).includes(f)).forEach(f=>a.push(`<span class="chip f">${esc(f)}</span>`));
+  return a.join('');
+}
+function bars(c){
+  const max={reliability:30,life_left:20,price:12,age:12,size:12,warranty:6,extras:8};
+  return '<div class="bars">'+Object.entries(c.s.parts).map(([k,v])=>`<span>${esc(k.replace('_',' '))}</span><i style="width:${Math.max(2,v/max[k]*100)}%"></i><em>${esc(v)}</em>`).join('')+(c.s.penalty?`<span>penalty</span><i style="width:${Math.min(100,c.s.penalty*5)}%;background:var(--red)"></i><em>−${esc(c.s.penalty)}</em>`:'')+'</div>';
+}
+function card(c){
+  const s=c.s,m=marks[c.id]||'';
+  const pr=c.prices.length>1?` · was ${kr(c.prices[0][1])}`:'';
+  return `<article class="card${s.excluded?' ex':''}${m==='rej'?' rej':''}" id="c${esc(c.id)}">
+  ${img(c.thumb)?`<img src="${img(c.thumb)}" alt="" loading="lazy">`:'<div class="noimg"></div>'}
+  <div>
+   <h3><a href="${esc(safe(c.url))}">${esc(c.title)} ${esc(c.year)}</a>${isNew(c)?'<span class="new">new</span>':''}</h3>
+   <div class="spec">${esc(c.spec)}</div>
+   <div class="facts"><b>${kr(c.price)}</b><span>${kkm(c.km)}</span><span>~${kkm(s.remaining_km)} left</span><span>${esc(c.loc)}</span></div>
+   <div class="chips">${chips(c)}</div>
+   <details><summary>Why this score · all-in ${kr(s.all_in)}${esc(pr)}</summary>
+    ${bars(c)}
+    <p>${esc(s.note)}. ${esc(c.dealer)}. ${s.eu?'EU check due '+esc(s.eu)+'. ':''}${s.warranty_type?esc(s.warranty_type)+'. ':''}${s.hp?esc(s.hp)+' hp. ':''}${s.boot?'Boot '+esc(s.boot)+' L. ':''}${s.battery_kwh?'Battery '+esc(s.battery_kwh)+'. ':''}${kr(s.kr_per_1000km)} per 1,000 km of expected life. First on tracker ${esc(when(c.first_seen))}.</p>
+    <p class="desc">${esc(c.desc)}</p>
+   </details>
+  </div>
+  <div class="side"><div><div class="score">${esc(Math.round(s.score))}</div><div class="rank">#${esc(c.rank)}</div></div>
+   <div class="acts"><button class="st" data-id="${esc(c.id)}" data-m="star" aria-pressed="${m==='star'}" aria-label="Shortlist">★</button><button class="rj" data-id="${esc(c.id)}" data-m="rej" aria-pressed="${m==='rej'}" aria-label="Reject">✕</button></div></div>
+ </article>`;
+}
+function filtered(){
+  const C=D.cars;
+  const f={all:c=>!c.s.excluded&&marks[c.id]!=='rej',short:c=>marks[c.id]==='star',new:c=>isNew(c),awd:c=>c.s.awd&&!c.s.excluded,
+   suv:c=>/SUV/.test(c.s.body||'')&&!c.s.excluded,nearmiss:c=>c.s.near,ex:c=>c.s.excluded||marks[c.id]==='rej'}[F];
+  return C.filter(f);
+}
+function renderList(){
+  const L=filtered();
+  $('#list').innerHTML=L.length?L.map(card).join(''):'<div class="empty">Nothing here yet.</div>';
+}
+function renderTop(){
+  const c=D.cars.find(c=>!c.s.excluded&&marks[c.id]!=='rej');
+  if(!c){$('#top').innerHTML='<div class="tx">No eligible cars right now.</div>';return}
+  const s=c.s;
+  $('#top').innerHTML=`${img(c.thumb)?`<img src="${img(c.thumb)}" alt="">`:''}<div class="tx"><div class="lbl">Best value right now</div><h2>${esc(c.title)} ${esc(c.year)}</h2><div class="lbl">${esc(c.spec)}</div><div class="sc">${esc(Math.round(s.score))}<small> / 100</small></div><div>${kr(c.price)} · ${kkm(c.km)} · ${esc(s.warranty)} mo warranty${s.awd?' · AWD':''}</div><div class="lbl">${esc(c.dealer)}, ${esc(c.loc)} · all-in ${kr(s.all_in)}</div><a class="go" href="${esc(safe(c.url))}">Open on FINN</a></div>`;
+}
+function renderStrips(){
+  const since=Date.parse(D.generated_at)-864e5,ev=D.events.filter(e=>Date.parse(e.ts)>since&&e.ts>(D.first_run||''));
+  const n=k=>ev.filter(e=>e.kind===k).length;
+  const elig=D.cars.filter(c=>!c.s.excluded).length;
+  const rows=[[elig,'pass all filters',`of ${D.cars.length} tracked · ≤150k km, reliable brands, 3+ mo warranty`,0],[n('new'),'new in 24 h','',n('new')>0],[n('price_drop'),'price drops in 24 h','',n('price_drop')>0],[n('sold'),'sold in 24 h','',0]];
+  $('#strips').innerHTML=rows.map(([v,l,sub,hot])=>`<div class="strip${hot?' hot':''}"><b>${esc(v)}</b><span>${esc(l)}${sub?'<br>'+esc(sub):''}</span></div>`).join('');
+}
+function renderLogs(){
+  const lbl={new:'New',price_drop:'Price cut',price_up:'Price up',sold:'Sold',left_filter:'Left filter',back:'Back'};
+  const ev=D.events.filter(e=>e.ts>(D.first_run||'')).slice(0,40);
+  $('#events').innerHTML=ev.length?ev.map(e=>`<li><span><b class="k-${esc(e.kind)}">${esc(lbl[e.kind]||e.kind)}</b> <a href="https://www.finn.no/mobility/item/${encodeURIComponent(e.id)}">${esc(e.title)}</a> ${esc(String(e.info||'').replace(/\d+/g,n=>kr(+n)).replace('→',' → '))}</span><span>${esc(when(e.ts))}</span></li>`).join(''):'<li><span>Changes appear here from the second check onward.</span></li>';
+  $('#gone').innerHTML=D.gone.length?D.gone.slice(0,30).map(g=>`<li><span><a href="${esc(safe(g.url))}">${esc(g.title)} ${esc(g.year)}</a> · ${kr(g.price)} · ${kkm(g.km||0)} · ${g.reason==='sold'?'sold':'left filter'} after ${esc(g.days_seen)} d</span><span>${esc(when(g.gone_at))}</span></li>`).join(''):'<li><span>No listings gone yet.</span></li>';
+}
+function render(){renderTop();renderStrips();renderList();renderLogs()}
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('#tabs button');
+  if(t){F=t.dataset.f;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b===t));renderList();return}
+  const a=e.target.closest('.acts button');
+  if(a){const id=a.dataset.id,m=a.dataset.m;const v=marks[id]===m?'':m;
+    if(v)marks[id]=v;else delete marks[id];
+    try{localStorage.setItem('marks',JSON.stringify(marks))}catch(_){}
+    renderTop();renderList();}
+});
+fetch('data.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(d=>{
+  D=d;
+  $('#meta').textContent=`Updated ${when(d.generated_at)}`;
+  render();
+}).catch(()=>{$('#meta').textContent='Could not load data.json'});
+}
+</script>
+</body>
+</html>
