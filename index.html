@@ -35,8 +35,8 @@ header p{margin:0;color:var(--mute);font-size:14px}
 .strip b{font-family:"Inter Tight";font-size:32px;line-height:1}
 .strip span{color:var(--mute);font-size:14px;text-align:end}
 nav{display:flex;gap:8px;overflow-x:auto;padding:16px 0 12px;position:sticky;top:0;background:var(--bg);z-index:2}
-#lists{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--panel);border-radius:6px;padding:4px;margin-bottom:12px}
-#lists button{font:600 16px Inter,sans-serif;min-height:48px;border:0;border-radius:4px;background:transparent;color:var(--ink);cursor:pointer}
+#lists{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;background:var(--panel);border-radius:6px;padding:4px;margin-bottom:12px}
+#lists button{font:600 15px/1.2 Inter,sans-serif;min-height:48px;padding:4px;border:0;border-radius:4px;background:transparent;color:var(--ink);cursor:pointer}
 #lists button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 nav button,.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;flex:none}
 nav button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -83,7 +83,7 @@ section.more h2{font-size:24px;margin-bottom:10px}
 <body>
 <div class="wrap">
 <header><h1>Used car tracker</h1><p id="meta">Loading listings…</p></header>
-<div id="lists" role="group" aria-label="Which list"><button data-l="main" aria-pressed="true">Bigger cars</button><button data-l="compact" aria-pressed="false">Smaller, low mileage</button></div>
+<div id="lists" role="group" aria-label="Which list"><button data-l="main" aria-pressed="true">Bigger cars</button><button data-l="compact" aria-pressed="false">Smaller, low mileage</button><button data-l="tesla" aria-pressed="false">Tesla</button></div>
 <div class="hero"><div id="top" class="top"></div><div class="strips" id="strips"></div></div>
 <nav id="tabs" aria-label="Filter">
 <button data-f="all" aria-pressed="true">Ranked</button>
@@ -91,7 +91,7 @@ section.more h2{font-size:24px;margin-bottom:10px}
 <button data-f="new">New</button>
 <button data-f="awd">AWD</button>
 <button data-f="suv">SUV</button>
-<button data-f="nearmiss">Near misses</button>
+<button data-f="nearmiss" id="t-near">Near misses</button>
 <button data-f="ex">Filtered out</button>
 </nav>
 <div id="list" class="list"></div>
@@ -100,6 +100,7 @@ section.more h2{font-size:24px;margin-bottom:10px}
 <div><h2>Gone from FINN</h2><ul class="log" id="gone"></ul></div>
 </section>
 <p class="note" id="note-compact" hidden>Filters: 2012 or newer, max 100,000 km, max 85,000 kr, reliable brands only, at least 3 months' warranty, no city cars. Cars are left out if the ad text gives a higher mileage than the listing or says the car is sold. Score out of 100: reliability 30, low mileage 25, price 15, age 8, size 8, warranty 6 (less if it has a low km limit), extras 8, minus 5 per red flag. All-in = FINN price + 2,500 kr inspection; travel is not included. Scores can't be compared between the two lists.</p>
+<p class="note" id="note-tesla" hidden>Tesla Model 3 and Model Y, 2022 or newer, for sale (no leasing), from dealers and private sellers. Model S and X are left out because Tesla has stopped making them. "Just over limit" shows cars slightly above the price limit, in case they drop. Score out of 100: battery warranty left 30, low mileage 20, price 20, age 8, range 8, size 4, extras 10 (AWD, winter tyres, battery test, dealer sale), minus 5 per red flag. Battery and drive unit warranty is estimated as 8 years from first registration, or 160,000 km (rear-wheel drive) / 192,000 km (Long Range, AWD), whichever comes first: confirm it with Tesla before buying. Range is the WLTP figure when new.</p>
 <p class="note" id="note-main">Filters: max 150,000 km, reliable brands only, at least 3 months' warranty. Near misses: Toyota-level reliability, up to 175,000 km, 6+ months' warranty. Score out of 100: reliability 30, expected km left 20, price 12, age 12, size 12, warranty 6, extras 8 (AWD, winter tyres, CarPlay, service history), minus 5 per red flag. All-in = FINN price (includes re-registration) + 2,500 kr inspection; travel is not included. Checked automatically every 2 hours; ★ and ✕ marks are saved in this browser only.</p>
 </div>
 <script>
@@ -112,15 +113,19 @@ const safe=u=>/^https:\/\//.test(u||'')?u:'#';
 const img=t=>/^data:image\/jpeg;base64,/.test(t||'')?t:'';
 let D=null,L='main',F='all',marks={};
 try{marks=JSON.parse(localStorage.getItem('marks')||'{}')}catch(e){}
-const cars=()=>L==='main'?D.cars:D.compact;
-const since=()=>L==='main'?D.first_run:D.compact_since;
+const cars=()=>(L==='main'?D.cars:D[L])||[];
+const since=()=>L==='main'?D.first_run:D[L+'_since'];
 const mine=x=>(x.lists||['main']).includes(L);
 const isNew=c=>since()&&c.first_seen>since()&&(Date.parse(D.generated_at)-Date.parse(c.first_seen))<3*864e5;
 const when=t=>{const d=new Date(t);return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})};
 
 function chips(c){
   const s=c.s,a=[];
-  a.push(`<span class="chip g">${esc(s.warranty?s.warranty+' mo'+(s.warranty_km&&s.warranty_km<50000?' / '+s.warranty_km.toLocaleString('nb-NO')+' km':'')+' warranty':'warranty not stated')}</span>`);
+  if(s.bw_until){
+    a.push(`<span class="chip g">battery warranty to ${esc(s.bw_until)} or ${kkm(s.bw_km)} more</span>`);
+    if(s.soh)a.push('<span class="chip g">battery test mentioned</span>');
+    if(s.private)a.push('<span class="chip">private seller</span>');
+  }else a.push(`<span class="chip g">${esc(s.warranty?s.warranty+' mo'+(s.warranty_km&&s.warranty_km<50000?' / '+s.warranty_km.toLocaleString('nb-NO')+' km':'')+' warranty':'warranty not stated')}</span>`);
   if(s.awd)a.push('<span class="chip g">AWD</span>');
   if(s.winter)a.push('<span class="chip g">winter tyres</span>');
   if(s.carplay)a.push('<span class="chip">CarPlay</span>');
@@ -131,7 +136,7 @@ function chips(c){
   return a.join('');
 }
 function bars(c){
-  const max=L==='main'?{reliability:30,life_left:20,price:12,age:12,size:12,warranty:6,extras:8}:{reliability:30,low_km:25,price:15,age:8,size:8,warranty:6,extras:8};
+  const max=L==='main'?{reliability:30,life_left:20,price:12,age:12,size:12,warranty:6,extras:8}:L==='tesla'?{battery_warranty:30,low_km:20,price:20,age:8,range:8,size:4,extras:10}:{reliability:30,low_km:25,price:15,age:8,size:8,warranty:6,extras:8};
   return '<div class="bars">'+Object.entries(c.s.parts).map(([k,v])=>`<span>${esc(k.replace('_',' '))}</span><i style="width:${Math.max(2,v/max[k]*100)}%"></i><em>${esc(v)}</em>`).join('')+(c.s.penalty?`<span>penalty</span><i style="width:${Math.min(100,c.s.penalty*5)}%;background:var(--red)"></i><em>−${esc(c.s.penalty)}</em>`:'')+'</div>';
 }
 function card(c){
@@ -142,11 +147,11 @@ function card(c){
   <div>
    <h3><a href="${esc(safe(c.url))}">${esc(c.title)} ${esc(c.year)}</a>${isNew(c)?'<span class="new">new</span>':''}</h3>
    <div class="spec">${esc(c.spec)}</div>
-   <div class="facts"><b>${kr(c.price)}</b><span>${kkm(c.km)}</span><span>~${kkm(s.remaining_km)} left</span><span>${esc(c.loc)}</span></div>
+   <div class="facts"><b>${kr(c.price)}</b><span>${kkm(c.km)}</span><span>${s.bw_until?esc(s.range)+' km range':'~'+kkm(s.remaining_km)+' left'}</span><span>${esc(c.loc)}</span></div>
    <div class="chips">${chips(c)}</div>
    <details><summary>Why this score · all-in ${kr(s.all_in)}${esc(pr)}</summary>
     ${bars(c)}
-    <p>${esc(s.note)}. ${esc(c.dealer)}. ${s.eu?'EU check due '+esc(s.eu)+'. ':''}${s.warranty_type?esc(s.warranty_type)+'. ':''}${s.hp?esc(s.hp)+' hp. ':''}${s.boot?'Boot '+esc(s.boot)+' L. ':''}${s.battery_kwh?'Battery '+esc(s.battery_kwh)+'. ':''}${kr(s.kr_per_1000km)} per 1,000 km of expected life. First on tracker ${esc(when(c.first_seen))}.</p>
+    <p>${s.note?esc(s.note)+'. ':''}${esc(c.dealer)}. ${s.eu?'EU check due '+esc(s.eu)+'. ':''}${s.warranty_type?esc(s.warranty_type)+'. ':''}${s.hp?esc(s.hp)+' hp. ':''}${s.boot?'Boot '+esc(s.boot)+' L. ':''}${s.battery_kwh?'Battery '+esc(s.battery_kwh)+'. ':''}${s.bw_until?`About ${esc(s.bw_years)} years of battery warranty left at 12,000 km a year. `:kr(s.kr_per_1000km)+' per 1,000 km of expected life. '}First on tracker ${esc(when(c.first_seen))}.</p>
     <p class="desc">${esc(c.desc)}</p>
    </details>
   </div>
@@ -168,13 +173,13 @@ function renderTop(){
   const c=cars().find(c=>!c.s.excluded&&marks[c.id]!=='rej');
   if(!c){$('#top').innerHTML='<div class="tx">No eligible cars right now.</div>';return}
   const s=c.s;
-  $('#top').innerHTML=`${img(c.thumb)?`<img src="${img(c.thumb)}" alt="">`:''}<div class="tx"><div class="lbl">${L==='main'?'Best value right now':'Best smaller car right now'}</div><h2>${esc(c.title)} ${esc(c.year)}</h2><div class="lbl">${esc(c.spec)}</div><div class="sc">${esc(Math.round(s.score))}<small> / 100</small></div><div>${kr(c.price)} · ${kkm(c.km)} · ${esc(s.warranty)} mo warranty${s.awd?' · AWD':''}</div><div class="lbl">${esc(c.dealer)}, ${esc(c.loc)} · all-in ${kr(s.all_in)}</div><a class="go" href="${esc(safe(c.url))}">Open on FINN</a></div>`;
+  $('#top').innerHTML=`${img(c.thumb)?`<img src="${img(c.thumb)}" alt="">`:''}<div class="tx"><div class="lbl">${{main:'Best value right now',compact:'Best smaller car right now',tesla:'Best Tesla right now'}[L]}</div><h2>${esc(c.title)} ${esc(c.year)}</h2><div class="lbl">${esc(c.spec)}</div><div class="sc">${esc(Math.round(s.score))}<small> / 100</small></div><div>${kr(c.price)} · ${kkm(c.km)} · ${s.bw_until?esc(s.range)+' km range':esc(s.warranty)+' mo warranty'}${s.awd?' · AWD':''}</div><div class="lbl">${esc(c.dealer)}, ${esc(c.loc)} · all-in ${kr(s.all_in)}</div><a class="go" href="${esc(safe(c.url))}">Open on FINN</a></div>`;
 }
 function renderStrips(){
   const day=Date.parse(D.generated_at)-864e5,ev=D.events.filter(e=>mine(e)&&Date.parse(e.ts)>day&&e.ts>(since()||''));
   const n=k=>ev.filter(e=>e.kind===k).length;
   const elig=cars().filter(c=>!c.s.excluded).length;
-  const rows=[[elig,'pass all filters',`of ${cars().length} tracked · ≤${L==='main'?150:100}k km, reliable brands, 3+ mo warranty`,0],[n('new'),'new in 24 h','',n('new')>0],[n('price_drop'),'price drops in 24 h','',n('price_drop')>0],[n('sold'),'sold in 24 h','',0]];
+  const rows=[[elig,'pass all filters',L==='tesla'?`of ${cars().length} tracked · ${cars().filter(c=>c.s.near).length} more just over the price limit`:`of ${cars().length} tracked · ≤${L==='main'?150:100}k km, reliable brands, 3+ mo warranty`,0],[n('new'),'new in 24 h','',n('new')>0],[n('price_drop'),'price drops in 24 h','',n('price_drop')>0],[n('sold'),'sold in 24 h','',0]];
   $('#strips').innerHTML=rows.map(([v,l,sub,hot])=>`<div class="strip${hot?' hot':''}"><b>${esc(v)}</b><span>${esc(l)}${sub?'<br>'+esc(sub):''}</span></div>`).join('');
 }
 function renderLogs(){
@@ -187,8 +192,9 @@ function renderLogs(){
 function setTab(f){F=f;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f))}
 function setList(l){
   L=l;document.querySelectorAll('#lists button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));
-  $('#tabs [data-f=nearmiss]').hidden=l!=='main';$('#note-main').hidden=l!=='main';$('#note-compact').hidden=l==='main';
-  setTab('all');try{history.replaceState(null,'',l==='main'?location.pathname:'#small')}catch(_){}
+  $('#t-near').hidden=l==='compact';$('#t-near').textContent=l==='tesla'?'Just over limit':'Near misses';
+  for(const k of ['main','compact','tesla'])$('#note-'+k).hidden=k!==l;
+  setTab('all');try{history.replaceState(null,'',l==='main'?location.pathname:l==='compact'?'#small':'#tesla')}catch(_){}
 }
 function render(){renderTop();renderStrips();renderList();renderLogs()}
 document.addEventListener('click',e=>{
@@ -205,6 +211,7 @@ document.addEventListener('click',e=>{
 fetch('data.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(d=>{
   D=d;
   if(location.hash==='#small')setList('compact');
+  if(location.hash==='#tesla')setList('tesla');
   $('#meta').textContent=`Updated ${when(d.generated_at)}`;
   render();
 }).catch(()=>{$('#meta').textContent='Could not load data.json'});
