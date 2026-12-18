@@ -35,6 +35,9 @@ header p{margin:0;color:var(--mute);font-size:14px}
 .strip b{font-family:"Inter Tight";font-size:32px;line-height:1}
 .strip span{color:var(--mute);font-size:14px;text-align:end}
 nav{display:flex;gap:8px;overflow-x:auto;padding:16px 0 12px;position:sticky;top:0;background:var(--bg);z-index:2}
+#lists{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--panel);border-radius:6px;padding:4px;margin-bottom:12px}
+#lists button{font:600 16px Inter,sans-serif;min-height:48px;border:0;border-radius:4px;background:transparent;color:var(--ink);cursor:pointer}
+#lists button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 nav button,.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;flex:none}
 nav button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 button:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
@@ -80,6 +83,7 @@ section.more h2{font-size:24px;margin-bottom:10px}
 <body>
 <div class="wrap">
 <header><h1>Used car tracker</h1><p id="meta">Loading listings…</p></header>
+<div id="lists" role="group" aria-label="Which list"><button data-l="main" aria-pressed="true">Bigger cars</button><button data-l="compact" aria-pressed="false">Smaller, low mileage</button></div>
 <div class="hero"><div id="top" class="top"></div><div class="strips" id="strips"></div></div>
 <nav id="tabs" aria-label="Filter">
 <button data-f="all" aria-pressed="true">Ranked</button>
@@ -95,7 +99,8 @@ section.more h2{font-size:24px;margin-bottom:10px}
 <div><h2>What changed</h2><ul class="log" id="events"></ul></div>
 <div><h2>Gone from FINN</h2><ul class="log" id="gone"></ul></div>
 </section>
-<p class="note">Filters: max 150,000 km, reliable brands only, at least 3 months' warranty. Near misses: Toyota-level reliability, up to 175,000 km, 6+ months' warranty. Score out of 100: reliability 30, expected km left 20, price 12, age 12, size 12, warranty 6, extras 8 (AWD, winter tyres, CarPlay, service history), minus 5 per red flag. All-in = FINN price (includes re-registration) + 2,500 kr inspection; travel is not included. Checked automatically every 2 hours; ★ and ✕ marks are saved in this browser only.</p>
+<p class="note" id="note-compact" hidden>Filters: 2012 or newer, max 100,000 km, max 85,000 kr, reliable brands only, at least 3 months' warranty, no city cars. Cars are left out if the ad text gives a higher mileage than the listing or says the car is sold. Score out of 100: reliability 30, low mileage 25, price 15, age 8, size 8, warranty 6 (less if it has a low km limit), extras 8, minus 5 per red flag. All-in = FINN price + 2,500 kr inspection; travel is not included. Scores can't be compared between the two lists.</p>
+<p class="note" id="note-main">Filters: max 150,000 km, reliable brands only, at least 3 months' warranty. Near misses: Toyota-level reliability, up to 175,000 km, 6+ months' warranty. Score out of 100: reliability 30, expected km left 20, price 12, age 12, size 12, warranty 6, extras 8 (AWD, winter tyres, CarPlay, service history), minus 5 per red flag. All-in = FINN price (includes re-registration) + 2,500 kr inspection; travel is not included. Checked automatically every 2 hours; ★ and ✕ marks are saved in this browser only.</p>
 </div>
 <script>
 {
@@ -105,14 +110,17 @@ const kr=n=>Math.round(n).toLocaleString('nb-NO').replace(/ /g,' ')+' kr';
 const kkm=n=>Math.round(n/1000)+'k km';
 const safe=u=>/^https:\/\//.test(u||'')?u:'#';
 const img=t=>/^data:image\/jpeg;base64,/.test(t||'')?t:'';
-let D=null,F='all',marks={};
+let D=null,L='main',F='all',marks={};
 try{marks=JSON.parse(localStorage.getItem('marks')||'{}')}catch(e){}
-const isNew=c=>D.first_run&&c.first_seen>D.first_run&&(Date.parse(D.generated_at)-Date.parse(c.first_seen))<3*864e5;
+const cars=()=>L==='main'?D.cars:D.compact;
+const since=()=>L==='main'?D.first_run:D.compact_since;
+const mine=x=>(x.lists||['main']).includes(L);
+const isNew=c=>since()&&c.first_seen>since()&&(Date.parse(D.generated_at)-Date.parse(c.first_seen))<3*864e5;
 const when=t=>{const d=new Date(t);return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})};
 
 function chips(c){
   const s=c.s,a=[];
-  a.push(`<span class="chip g">${esc(s.warranty?s.warranty+' mo warranty':'warranty in ad')}</span>`);
+  a.push(`<span class="chip g">${esc(s.warranty?s.warranty+' mo'+(s.warranty_km&&s.warranty_km<50000?' / '+s.warranty_km.toLocaleString('nb-NO')+' km':'')+' warranty':'warranty not stated')}</span>`);
   if(s.awd)a.push('<span class="chip g">AWD</span>');
   if(s.winter)a.push('<span class="chip g">winter tyres</span>');
   if(s.carplay)a.push('<span class="chip">CarPlay</span>');
@@ -123,7 +131,7 @@ function chips(c){
   return a.join('');
 }
 function bars(c){
-  const max={reliability:30,life_left:20,price:12,age:12,size:12,warranty:6,extras:8};
+  const max=L==='main'?{reliability:30,life_left:20,price:12,age:12,size:12,warranty:6,extras:8}:{reliability:30,low_km:25,price:15,age:8,size:8,warranty:6,extras:8};
   return '<div class="bars">'+Object.entries(c.s.parts).map(([k,v])=>`<span>${esc(k.replace('_',' '))}</span><i style="width:${Math.max(2,v/max[k]*100)}%"></i><em>${esc(v)}</em>`).join('')+(c.s.penalty?`<span>penalty</span><i style="width:${Math.min(100,c.s.penalty*5)}%;background:var(--red)"></i><em>−${esc(c.s.penalty)}</em>`:'')+'</div>';
 }
 function card(c){
@@ -147,38 +155,47 @@ function card(c){
  </article>`;
 }
 function filtered(){
-  const C=D.cars;
+  const C=cars();
   const f={all:c=>!c.s.excluded&&marks[c.id]!=='rej',short:c=>marks[c.id]==='star',new:c=>isNew(c),awd:c=>c.s.awd&&!c.s.excluded,
    suv:c=>/SUV/.test(c.s.body||'')&&!c.s.excluded,nearmiss:c=>c.s.near,ex:c=>c.s.excluded||marks[c.id]==='rej'}[F];
   return C.filter(f);
 }
 function renderList(){
-  const L=filtered();
-  $('#list').innerHTML=L.length?L.map(card).join(''):'<div class="empty">Nothing here yet.</div>';
+  const R=filtered();
+  $('#list').innerHTML=R.length?R.map(card).join(''):'<div class="empty">Nothing here yet.</div>';
 }
 function renderTop(){
-  const c=D.cars.find(c=>!c.s.excluded&&marks[c.id]!=='rej');
+  const c=cars().find(c=>!c.s.excluded&&marks[c.id]!=='rej');
   if(!c){$('#top').innerHTML='<div class="tx">No eligible cars right now.</div>';return}
   const s=c.s;
-  $('#top').innerHTML=`${img(c.thumb)?`<img src="${img(c.thumb)}" alt="">`:''}<div class="tx"><div class="lbl">Best value right now</div><h2>${esc(c.title)} ${esc(c.year)}</h2><div class="lbl">${esc(c.spec)}</div><div class="sc">${esc(Math.round(s.score))}<small> / 100</small></div><div>${kr(c.price)} · ${kkm(c.km)} · ${esc(s.warranty)} mo warranty${s.awd?' · AWD':''}</div><div class="lbl">${esc(c.dealer)}, ${esc(c.loc)} · all-in ${kr(s.all_in)}</div><a class="go" href="${esc(safe(c.url))}">Open on FINN</a></div>`;
+  $('#top').innerHTML=`${img(c.thumb)?`<img src="${img(c.thumb)}" alt="">`:''}<div class="tx"><div class="lbl">${L==='main'?'Best value right now':'Best smaller car right now'}</div><h2>${esc(c.title)} ${esc(c.year)}</h2><div class="lbl">${esc(c.spec)}</div><div class="sc">${esc(Math.round(s.score))}<small> / 100</small></div><div>${kr(c.price)} · ${kkm(c.km)} · ${esc(s.warranty)} mo warranty${s.awd?' · AWD':''}</div><div class="lbl">${esc(c.dealer)}, ${esc(c.loc)} · all-in ${kr(s.all_in)}</div><a class="go" href="${esc(safe(c.url))}">Open on FINN</a></div>`;
 }
 function renderStrips(){
-  const since=Date.parse(D.generated_at)-864e5,ev=D.events.filter(e=>Date.parse(e.ts)>since&&e.ts>(D.first_run||''));
+  const day=Date.parse(D.generated_at)-864e5,ev=D.events.filter(e=>mine(e)&&Date.parse(e.ts)>day&&e.ts>(since()||''));
   const n=k=>ev.filter(e=>e.kind===k).length;
-  const elig=D.cars.filter(c=>!c.s.excluded).length;
-  const rows=[[elig,'pass all filters',`of ${D.cars.length} tracked · ≤150k km, reliable brands, 3+ mo warranty`,0],[n('new'),'new in 24 h','',n('new')>0],[n('price_drop'),'price drops in 24 h','',n('price_drop')>0],[n('sold'),'sold in 24 h','',0]];
+  const elig=cars().filter(c=>!c.s.excluded).length;
+  const rows=[[elig,'pass all filters',`of ${cars().length} tracked · ≤${L==='main'?150:100}k km, reliable brands, 3+ mo warranty`,0],[n('new'),'new in 24 h','',n('new')>0],[n('price_drop'),'price drops in 24 h','',n('price_drop')>0],[n('sold'),'sold in 24 h','',0]];
   $('#strips').innerHTML=rows.map(([v,l,sub,hot])=>`<div class="strip${hot?' hot':''}"><b>${esc(v)}</b><span>${esc(l)}${sub?'<br>'+esc(sub):''}</span></div>`).join('');
 }
 function renderLogs(){
   const lbl={new:'New',price_drop:'Price cut',price_up:'Price up',sold:'Sold',left_filter:'Left filter',back:'Back'};
-  const ev=D.events.filter(e=>e.ts>(D.first_run||'')).slice(0,40);
+  const ev=D.events.filter(e=>mine(e)&&e.ts>(since()||'')).slice(0,40);
   $('#events').innerHTML=ev.length?ev.map(e=>`<li><span><b class="k-${esc(e.kind)}">${esc(lbl[e.kind]||e.kind)}</b> <a href="https://www.finn.no/mobility/item/${encodeURIComponent(e.id)}">${esc(e.title)}</a> ${esc(String(e.info||'').replace(/\d+/g,n=>kr(+n)).replace('→',' → '))}</span><span>${esc(when(e.ts))}</span></li>`).join(''):'<li><span>Changes appear here from the second check onward.</span></li>';
-  $('#gone').innerHTML=D.gone.length?D.gone.slice(0,30).map(g=>`<li><span><a href="${esc(safe(g.url))}">${esc(g.title)} ${esc(g.year)}</a> · ${kr(g.price)} · ${kkm(g.km||0)} · ${g.reason==='sold'?'sold':'left filter'} after ${esc(g.days_seen)} d</span><span>${esc(when(g.gone_at))}</span></li>`).join(''):'<li><span>No listings gone yet.</span></li>';
+  const gone=D.gone.filter(mine);
+  $('#gone').innerHTML=gone.length?gone.slice(0,30).map(g=>`<li><span><a href="${esc(safe(g.url))}">${esc(g.title)} ${esc(g.year)}</a> · ${kr(g.price)} · ${kkm(g.km||0)} · ${g.reason==='sold'?'sold':'left filter'} after ${esc(g.days_seen)} d</span><span>${esc(when(g.gone_at))}</span></li>`).join(''):'<li><span>No listings gone yet.</span></li>';
+}
+function setTab(f){F=f;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f))}
+function setList(l){
+  L=l;document.querySelectorAll('#lists button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));
+  $('#tabs [data-f=nearmiss]').hidden=l!=='main';$('#note-main').hidden=l!=='main';$('#note-compact').hidden=l==='main';
+  setTab('all');try{history.replaceState(null,'',l==='main'?location.pathname:'#small')}catch(_){}
 }
 function render(){renderTop();renderStrips();renderList();renderLogs()}
-document.addEventListener('click',async e=>{
+document.addEventListener('click',e=>{
+  const l=e.target.closest('#lists button');
+  if(l){setList(l.dataset.l);render();return}
   const t=e.target.closest('#tabs button');
-  if(t){F=t.dataset.f;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b===t));renderList();return}
+  if(t){setTab(t.dataset.f);renderList();return}
   const a=e.target.closest('.acts button');
   if(a){const id=a.dataset.id,m=a.dataset.m;const v=marks[id]===m?'':m;
     if(v)marks[id]=v;else delete marks[id];
@@ -187,6 +204,7 @@ document.addEventListener('click',async e=>{
 });
 fetch('data.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(d=>{
   D=d;
+  if(location.hash==='#small')setList('compact');
   $('#meta').textContent=`Updated ${when(d.generated_at)}`;
   render();
 }).catch(()=>{$('#meta').textContent='Could not load data.json'});
